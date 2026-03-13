@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>M-Whisper | The Violet Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --gold: #e2b04a; --bg: #05070a; --glass: rgba(255, 255, 255, 0.05); --red: #ff4d4d; }
+        html, body { cursor: none; margin: 0; padding: 0; background: var(--bg); color: white; font-family: 'Montserrat', sans-serif; overflow-x: hidden; }
+        * { box-sizing: border-box; }
+        .show-cursor, .show-cursor * { cursor: auto !important; }
+
+        #cursor { position: fixed; width: 8px; height: 8px; background: var(--gold); border-radius: 50%; pointer-events: none; z-index: 9999; box-shadow: 0 0 15px var(--gold); }
+        #cursor-aura { position: fixed; width: 35px; height: 35px; border: 1px solid rgba(226, 176, 74, 0.3); border-radius: 50%; pointer-events: none; z-index: 9998; transition: transform 0.1s ease-out; }
+
+        .global-stats-bar { background: rgba(226, 176, 74, 0.15); border-bottom: 1px solid var(--gold); display: flex; justify-content: space-around; padding: 15px; font-size: 0.75rem; letter-spacing: 2px; color: var(--gold); font-family: 'Cinzel', serif; }
+        .stat-box span { color: #fff; display: block; font-size: 1rem; margin-top: 5px; }
+
+        .app-container { max-width: 900px; margin: 0 auto; padding: 30px 20px; text-align: center; }
+        header h1 { font-family: 'Cinzel', serif; font-size: 2.5rem; color: var(--gold); letter-spacing: 12px; margin-bottom: 20px; }
+
+        .category-filter { display: flex; justify-content: center; gap: 10px; margin-bottom: 30px; }
+        .filter-btn { background: var(--glass); border: 1px solid rgba(226, 176, 74, 0.3); color: white; padding: 8px 18px; border-radius: 20px; font-size: 0.7rem; transition: 0.3s; cursor: none; }
+        .filter-btn.active { background: var(--gold); color: black; border-color: var(--gold); font-weight: bold; }
+        
+        .whisper-card { background: var(--glass); backdrop-filter: blur(40px); padding: 70px 40px 40px; border-radius: 40px; border: 1px solid rgba(255,255,255,0.08); min-height: 450px; display: flex; flex-direction: column; justify-content: center; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        #whisper-content { font-size: 1.8rem; line-height: 1.6; font-style: italic; margin-bottom: 30px; color: #fff; text-shadow: 0 2px 15px rgba(0,0,0,0.8); }
+        
+        .whisper-meta { position: absolute; top: 30px; left: 40px; text-align: left; }
+        #whisper-author { font-size: 0.8rem; color: var(--gold); font-weight: bold; text-transform: uppercase; }
+        #whisper-date { font-size: 0.65rem; color: rgba(255,255,255,0.5); margin-top: 4px; }
+        #whisper-tag { position: absolute; top: 30px; right: 40px; font-size: 0.6rem; color: var(--gold); border: 1px solid var(--gold); padding: 5px 12px; border-radius: 12px; letter-spacing: 1px; }
+        
+        .card-stats { display: flex; justify-content: center; gap: 30px; font-size: 0.8rem; color: var(--gold); margin-bottom: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); }
+        .replies-area { max-height: 120px; overflow-y: auto; text-align: left; background: rgba(0,0,0,0.4); border-radius: 20px; padding: 15px; margin-bottom: 25px; border: 1px solid rgba(226, 176, 74, 0.1); }
+        .reply-node { font-size: 0.85rem; border-left: 2px solid var(--gold); padding: 8px 15px; margin: 10px 0; color: #ddd; background: rgba(255,255,255,0.03); }
+        
+        .actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        .action-btn { background: none; border: 1px solid var(--gold); color: var(--gold); padding: 10px 20px; border-radius: 50px; font-weight: 600; font-size: 0.65rem; transition: 0.4s; cursor: none; text-transform: uppercase; }
+        .action-btn:hover:not(:disabled) { background: var(--gold); color: black; }
+        .btn-danger { border-color: var(--red); color: var(--red); }
+        .btn-danger:hover { background: var(--red); color: white; }
+
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,7,10,0.98); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 10000; }
+        textarea { width: 85%; max-width: 600px; background: none; border: none; border-bottom: 2px solid var(--gold); color: white; font-size: 1.8rem; text-align: center; outline: none; margin-bottom: 30px; font-family: 'Montserrat', sans-serif; }
+        
+        footer { margin-top: 50px; opacity: 0.5; font-size: 0.6rem; letter-spacing: 5px; color: var(--gold); }
+    </style>
+</head>
+<body id="main-body">
+
+    <div id="cursor"></div>
+    <div id="cursor-aura"></div>
+
+    <div class="global-stats-bar">
+        <div class="stat-box">WHISPERS <span id="g-whispers">0</span></div>
+        <div class="stat-box">HEARTS <span id="g-hearts">0</span></div>
+        <div class="stat-box">REPLIES <span id="g-replies">0</span></div>
+        <div class="stat-box">SOULS <span id="g-souls">0</span></div>
+    </div>
+
+    <div class="app-container">
+        <header><h1>M-WHISPER</h1></header>
+
+        <div class="category-filter">
+            <button class="filter-btn active" onclick="setFilter('all')">ALL</button>
+            <button class="filter-btn" onclick="setFilter('Deep')">DEEP</button>
+            <button class="filter-btn" onclick="setFilter('Joy')">JOY</button>
+            <button class="filter-btn" onclick="setFilter('Secret')">SECRET</button>
+        </div>
+        
+        <div class="whisper-card">
+            <div class="whisper-meta">
+                <div id="whisper-author">VOICE</div>
+                <div id="whisper-date">...</div>
+            </div>
+            <div id="whisper-tag">GLOBAL</div>
+            <div id="whisper-content">Listening to the silence...</div>
+            <div class="card-stats">
+                <span id="card-love">❤️ 0</span>
+                <span id="card-replies">💬 0</span>
+            </div>
+            <div class="replies-area" id="replies-box"></div>
+            <div class="actions">
+                <button id="love-btn" class="action-btn" onclick="sendLove()">Love ❤️</button>
+                <button class="action-btn" onclick="openPanel('reply-panel')">Reply 💬</button>
+                <button class="action-btn" onclick="nextWhisper()">Next ➔</button>
+                <button id="report-btn" class="action-btn btn-danger" onclick="reportCurrent()">Report ⚠️</button>
+                <button id="delete-btn" class="action-btn btn-danger" style="display:none;" onclick="deleteMyWhisper()">Delete 🗑️</button>
+            </div>
+        </div>
+
+        <button class="action-btn" style="background: var(--gold); color: black; margin-top: 40px; padding: 15px 40px;" onclick="openPanel('write-panel')">Release your Whisper</button>
+        <footer>ARCHITECTED BY VIOLET</footer>
+    </div>
+
+    <div id="write-panel" class="overlay">
+        <textarea id="u-input" placeholder="Whisper your truth..."></textarea>
+        <select id="u-cat" style="background:#000; color:var(--gold); border:1px solid var(--gold); padding:10px; margin-bottom:20px;"><option value="Deep">Deep</option><option value="Joy">Joy</option><option value="Secret">Secret</option></select>
+        <button class="action-btn" onclick="submitWhisper()">Release</button>
+        <button class="action-btn" onclick="closeAllPanels()" style="margin-top:10px; border:none;">Close</button>
+    </div>
+
+    <div id="reply-panel" class="overlay">
+        <textarea id="r-input" placeholder="Your reply..."></textarea>
+        <button class="action-btn" onclick="submitReply()">Post Reply</button>
+        <button class="action-btn" onclick="closeAllPanels()" style="margin-top:10px; border:none;">Close</button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAszpjLmCKBXvCYkZJEezd2EewE3Uh_MOo",
+            authDomain: "m-whisper.firebaseapp.com",
+            databaseURL: "https://m-whisper-default-rtdb.firebaseio.com",
+            projectId: "m-whisper",
+            storageBucket: "m-whisper.firebasestorage.app",
+            messagingSenderId: "156507021494",
+            appId: "1:156507021494:web:7e266d4d93a59e491c0617"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        let allW = []; let filteredW = []; let idx = 0; let filter = 'all';
+
+        // نظام العداد الذكي المصلح
+        let v_uid = localStorage.getItem('v_soul_id');
+        if (!v_uid) {
+            v_uid = 'soul_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('v_soul_id', v_uid);
+        }
+        db.ref('presence/' + v_uid).set(true);
+
+        db.ref('whispers').on('value', snap => {
+            const data = snap.val();
+            allW = data ? Object.keys(data).map(k => ({...data[k], id: k})).reverse() : [];
+            updateGlobals();
+            applyFilter();
+        });
+
+        function updateGlobals() {
+            let h = 0, r = 0;
+            allW.forEach(w => { h += (w.e || 0); if(w.r) r += Object.keys(w.r).length; });
+            document.getElementById('g-whispers').innerText = allW.length;
+            document.getElementById('g-hearts').innerText = h;
+            document.getElementById('g-replies').innerText = r;
+            db.ref('presence').on('value', s => document.getElementById('g-souls').innerText = s.numChildren());
+        }
+
+        function applyFilter() { filteredW = (filter === 'all') ? allW : allW.filter(w => w.cat === filter); updateDisplay(); }
+        
+        function updateDisplay() {
+            const cont = document.getElementById('whisper-content');
+            if (filteredW.length === 0) { cont.innerText = "The silence is waiting..."; return; }
+            const w = filteredW[idx];
+            cont.innerText = `"${w.t}"`;
+            document.getElementById('whisper-author').innerText = w.author || "ANON";
+            document.getElementById('whisper-date').innerText = new Date(w.time).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+            document.getElementById('whisper-tag').innerText = w.cat || "GLOBAL";
+            document.getElementById('card-love').innerText = `❤️ ${w.e || 0}`;
+            const reps = w.r ? Object.values(w.r) : [];
+            document.getElementById('card-replies').innerText = `💬 ${reps.length}`;
+            document.getElementById('replies-box').innerHTML = reps.map(r => `<div class="reply-node">✨ ${r}</div>`).join('');
+            
+            const myP = JSON.parse(localStorage.getItem('my_p')) || [];
+            document.getElementById('delete-btn').style.display = myP.includes(w.id) ? 'block' : 'none';
+            const myL = JSON.parse(localStorage.getItem('my_l')) || [];
+            document.getElementById('love-btn').disabled = myL.includes(w.id);
+            const myR = JSON.parse(localStorage.getItem('my_rep')) || [];
+            document.getElementById('report-btn').disabled = myR.includes(w.id);
+        }
+
+        function setFilter(c) { filter = c; document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b.innerText.toLowerCase() === c.toLowerCase())); idx = 0; applyFilter(); }
+        function nextWhisper() { if(filteredW.length > 0) { idx = (idx + 1) % filteredW.length; updateDisplay(); } }
+
+        function submitWhisper() {
+            const t = document.getElementById('u-input').value; if(t.trim().length < 2) return;
+            const names = ["Desert Rose", "Star Gazer", "Silent Moon", "Velvet Shadow", "Ocean Echo", "Midnight Poet"];
+            const newR = db.ref('whispers').push();
+            newR.set({ t, e: 0, cat: document.getElementById('u-cat').value, time: Date.now(), author: names[Math.floor(Math.random()*names.length)], rep_count: 0 });
+            let myP = JSON.parse(localStorage.getItem('my_p')) || []; myP.push(newR.key); localStorage.setItem('my_p', JSON.stringify(myP));
+            closeAllPanels(); document.getElementById('u-input').value = "";
+        }
+
+        function sendLove() {
+            const w = filteredW[idx]; let myL = JSON.parse(localStorage.getItem('my_l')) || [];
+            if (w && !myL.includes(w.id)) { db.ref(`whispers/${w.id}/e`).set((w.e || 0) + 1); myL.push(w.id); localStorage.setItem('my_l', JSON.stringify(myL)); }
+        }
+
+        function reportCurrent() {
+            const w = filteredW[idx]; let myR = JSON.parse(localStorage.getItem('my_rep')) || [];
+            if (w && !myR.includes(w.id)) {
+                let n = (w.rep_count || 0) + 1;
+                if(n >= 3) { db.ref(`whispers/${w.id}`).remove(); alert("Whisper vanished."); }
+                else { db.ref(`whispers/${w.id}/rep_count`).set(n); myR.push(w.id); localStorage.setItem('my_rep', JSON.stringify(myR)); alert("Reported."); }
+            }
+        }
+
+        function submitReply() {
+            const v = document.getElementById('r-input').value; const w = filteredW[idx];
+            if(w && v.trim().length > 0) { db.ref(`whispers/${w.id}/r`).push(v); closeAllPanels(); document.getElementById('r-input').value = ""; }
+        }
+
+        function deleteMyWhisper() {
+            const w = filteredW[idx]; if(confirm("Delete forever?")) db.ref(`whispers/${w.id}`).remove();
+        }
+
+        function openPanel(id) { document.getElementById(id).style.display = 'flex'; document.body.classList.add('show-cursor'); }
+        function closeAllPanels() { document.querySelectorAll('.overlay').forEach(p => p.style.display = 'none'); document.body.classList.remove('show-cursor'); }
+        document.addEventListener('mousemove', (e) => {
+            document.getElementById('cursor').style.left = e.clientX + 'px'; document.getElementById('cursor').style.top = e.clientY + 'px';
+            document.getElementById('cursor-aura').style.left = (e.clientX - 17) + 'px'; document.getElementById('cursor-aura').style.top = (e.clientY - 17) + 'px';
+        });
+    </script>
+</body>
+</html>
